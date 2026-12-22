@@ -28,3 +28,7 @@ Open `index.html` in a browser. Pick a fighter, then win two rounds against each
 | Special | R | U |
 
 Duck and kick together to sweep. Specials need at least half a meter. Esc returns to the menu. Phones show touch buttons.
+
+## Also in this repository
+
+- [Elias and the long road](elias/), a story RPG: https://crushburn090580-sys.github.io/Harbour-brawlers/elias/

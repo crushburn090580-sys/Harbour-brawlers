@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Elias and the long road</title>
+<meta name="claude:search" content="A pixel-art story RPG about Elias, a poor man robbed and beaten on the road, whom Jesus rescues and gives courage and wisdom. The player explores a village, a road and a walled city, does quests, trades goods, faces robbers in turn-based encounters won without killing, grows wealthy and decides how to use it. Christian faith adventure, role-playing game, trading game.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700;800&display=swap">
+<style>
+:root{color-scheme:dark;--clay:#7b2f1e;--deep:#3d150f;--sand:#fbe9c6;--gold:#f0b83c;--ink:#33120c}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--clay);color:var(--sand);font:500 18px/1.4 Alegreya,Georgia,serif;display:flex;flex-direction:column;align-items:center;overflow:auto;user-select:none;-webkit-user-select:none}
+button{font:700 18px/1.2 Alegreya,Georgia,serif;color:var(--sand);background:var(--deep);border:0;border-radius:8px;min-height:44px;min-width:44px;padding:8px 16px;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#w{width:min(100%,calc((100dvh - 96px)*5/3),1240px);margin-block:auto}
+header{display:flex;flex-wrap:wrap;gap:2px 18px;padding:8px 14px;align-items:baseline}
+h1{font-size:22px;line-height:1.1;margin:0 auto 0 0;font-weight:800}header b{color:var(--gold)}
+#goal{padding:0 14px 8px;min-height:33px;margin:0;font-weight:700}
+#stage{position:relative;aspect-ratio:5/3;background:#1c0b12;overflow:hidden}
+canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
+#box{position:absolute;left:2%;right:2%;bottom:3%;background:var(--sand);color:var(--ink);border-radius:12px;padding:12px 16px;box-shadow:0 5px 0 #0005;max-height:94%;overflow:auto}
+#box[hidden],#title[hidden]{display:none}
+#who{font-weight:800;color:#8e2a16;font-size:19px}#txt{margin:0 0 10px;white-space:pre-line}#opts{display:flex;flex-wrap:wrap;gap:8px}
+#opts button:first-child{background:#a33a1e}
+#title{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;gap:10px;padding:4%;background:linear-gradient(#0000 25%,#2a0d10dd)}
+#title h2{font-size:clamp(32px,6vw,52px);line-height:1.05;margin:0;font-weight:800}#title p{margin:0;max-width:56ch}#title div{display:flex;gap:10px;flex-wrap:wrap}
+#new{background:var(--gold);color:var(--ink)}
+#pad{display:none;width:100%;justify-content:space-between;align-items:center;padding:14px}
+#pad div{display:grid;grid-template-columns:repeat(3,56px);gap:6px}#pad button{height:52px;padding:0;touch-action:none}#act{width:110px;height:86px!important;background:var(--gold)!important;color:var(--ink)!important}
+@media (pointer:coarse){#pad{display:flex}#w{margin-block:0}}
+@media (max-width:560px){body{font-size:17px}h1{width:100%}#stage{aspect-ratio:1/1}canvas{object-fit:cover}#box{padding:10px 12px}}
+</style></head><body>
+<div id="w"><header><h1>Elias and the long road</h1><span>Health <b id="s-hp"></b></span><span>Faith <b id="s-fa"></b></span><span>Level <b id="s-lv"></b></span><span>Coins <b id="s-co"></b></span><span id="s-bag"></span></header>
+<p id="goal"></p>
+<div id="stage"><canvas id="c" width="320" height="192" aria-label="Game world"></canvas>
+<div id="box" hidden><div id="who"></div><p id="txt" aria-live="polite"></p><div id="opts"></div></div>
+<div id="title"><h2>Elias and the long road</h2><p>He had nothing, and robbers took even that. Then someone stopped to help. Walk with arrow keys or WASD, and press E or Space to talk.</p><div><button id="new">Begin the story</button><button id="cont" hidden>Continue</button></div></div></div></div>
+<div id="pad"><div><i></i><button data-k="u" aria-label="Up">▲</button><i></i><button data-k="l" aria-label="Left">◀</button><button data-k="d" aria-label="Down">▼</button><button data-k="r" aria-label="Right">▶</button></div><button id="act">Talk</button></div>
+<script>
+{
+const $=i=>document.getElementById(i),g=$('c').getContext('2d'),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const W=66,H=12,T=16,R=(c,x,y,w,h)=>{g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),w,h)};
+const fresh=()=>({x:88,y:104,q:0,hp:12,mhp:12,fa:0,mfa:0,lv:1,xp:0,co:0,cap:10,bag:{wheat:0,fish:0,cloth:0},shop:false,kedar:'',day:1,left:false,kind:0,gifts:false});
+let S=fresh(),busy=true,K={},t=0,dir='d',walk=0,dark=0,scene=null,fight=null,steps=0,nextE=20*T,mode='title',cam=0;
+/* world */
+const HOUSES=[[1,1,5,3,'#d9a066','#8f4a2b'],[8,1,4,3,'#caa27a','#6f5a3a'],[15,1,5,3,'#d9a066','#8f4a2b'],[37,1,6,3,'#e3c08a','#2f6f73'],[48,1,4,3,'#efd9b0','#a33a1e'],[54,1,3,3,'#efd9b0','#7a4a86'],[59,1,6,3,'#efd9b0','#2f6f73']];
+const TREES=[[21,1],[23,2],[25,1],[27,3],[29,1],[31,2],[34,1],[44,2],[22,10],[25,9],[27,11],[39,10],[42,9],[43,11],[1,11],[17,10],[19,9],[14,11]];
+const solid=new Set,key=(x,y)=>y*W+x;
+for(const[x,y,w,h]of HOUSES)for(let i=x;i<x+w;i++)for(let j=y;j<y+h;j++)solid.add(key(i,j));
+for(const[x,y]of TREES)solid.add(key(x,y));for(let i=0;i<W;i++)solid.add(key(i,0));
+for(let y=0;y<H;y++)if(y!=5&&y!=6)solid.add(key(46,y));
+const lake=(x,y)=>y>8&&x>29&&x<37&&!(y==9&&(x==30||x==36));for(let x=30;x<37;x++)for(let y=9;y<12;y++)if(lake(x,y))solid.add(key(x,y));
+for(const[x,y]of[[11,9],[55,9]])solid.add(key(x,y));
+const PRICE={wheat:{Amos:4,Naomi:10},fish:{Tobias:6,Naomi:14},cloth:{Naomi:9,Amos:18}};
+const LOOK={Elias:['#c98f63','#3a231a','#8a7a5c'],Rich:['#c98f63','#3a231a','#7a2f6a'],Dinah:['#b97c52','#8d8580','#4f7f8c'],Amos:['#a9683f','#e0c070','#6a8a3c'],Joel:['#c98f63','#2a1a14','#d08a3c'],Tobias:['#b97c52','#f1ead8','#3c6ea0'],Lydia:['#d3a078','#7a2f1e','#b0506a'],Guard:['#b97c52','#8a8f96','#9a3322'],Reuel:['#b97c52','#e8e0cc','#4a3a7a'],Naomi:['#8f5a38','#e58a3a','#2f8a7a'],Kedar:['#a9683f','#1d1516','#3a3038'],Robber:['#a9683f','#2a2022','#4a3a34'],Jesus:['#c08a60','#4a2c1c','#fffaf0']};
+const NPC=[['Dinah',9,4],['Amos',5,8],['Joel',17,7],['Tobias',33,8],['Lydia',40,4],['Guard',47,4],['Reuel',50,4],['Naomi',56,8],['Kedar',44,8]].map(([n,x,y])=>({n,x:x*T+8,y:y*T+14}));
+const here=n=>n.n!='Kedar'||S.q==8&&!S.kedar||S.kedar=='free';
+/* sprites: feet at x,y */
+function man(n,x,y,o={}){const[sk,ha,ro]=LOOK[n],s=o.s||1,f=o.d||'d',st=o.w?Math.round(Math.sin(o.w/3.5)*2):0,p=(c,a,b,w,h)=>R(c,x+a*s,y+b*s,w*s,h*s);
+ if(!o.flat){g.fillStyle='#0003';g.fillRect(Math.round(x-6*s),Math.round(y-1*s),12*s,3*s)}
+ p('#5a3524',-4,-2-Math.max(0,st)*.5,3,2);p('#5a3524',1,-2-Math.max(0,-st)*.5,3,2);
+ p(ro,-5,-11,10,9);p('#0002',f=='l'?1:-5,-11,4,9);p(n=='Jesus'?'#d9c49a':'#0003',-5,-7,10,1);
+ p(ro,-7,-10+(st>0?1:0),2,6);p(ro,5,-10+(st<0?1:0),2,6);p(sk,-7,-5+(st>0?1:0),2,2);p(sk,5,-5+(st<0?1:0),2,2);
+ p(sk,-4,-18,8,7);p(ha,-5,-20,10,4);if(f=='u')p(ha,-5,-18,10,6);else{p(ha,f=='r'?-5:4,-17,1,5);if(f!='l'&&f!='r')p(ha,-5,-17,1,5);const e=f=='l'?-1:f=='r'?1:0;p('#24110c',-2+e,-15,1,2);p('#24110c',1+e,-15,1,2);if(['Jesus','Reuel','Tobias','Kedar'].includes(n))p(n=='Reuel'?'#d9d2c4':ha,-3+e,-12,6,2)}
+ if(n=='Guard')p('#c9ced4',7,-20,1,18);if(n=='Dinah'||n=='Lydia'||n=='Naomi')p(ha,-6,-18,1,8),p(ha,5,-18,1,8);
+ if(n=='Jesus'){p('#c8442f',-5,-11,3,9);p('#fff',-2,-11,1,9)}if(n=='Rich')p('#f0b83c',-5,-11,10,1),p('#f0b83c',-5,-3,10,1)}
+function tree(x,y){R('#0002',x-1,y+13,18,4);R('#6a4128',x+6,y+4,4,12);R('#4d6b35',x-2,y-8,20,13);R('#4d6b35',x+1,y-12,14,4);R('#6f8f45',x+1,y-9,9,6);R('#8fae58',x+3,y-8,4,2)}
+function house([a,b,w,h,wall,roof]){const x=a*T,y=b*T,W_=w*T,Y=y+h*T;R('#0002',x+3,Y,W_,4);R(wall,x,y+12,W_,h*T-12);R('#0002',x+W_-7,y+12,7,h*T-12);R(roof,x-2,y-4,W_+4,18);R('#fff3',x-2,y-4,W_+4,3);R('#0003',x-2,y+11,W_+4,3);
+ for(let i=x+4;i<x+W_;i+=9)R('#0002',i,y-1,1,12);const d=x+W_/2-6;R('#4a2417',d,Y-19,12,19);R('#7a4a2c',d+2,Y-17,8,17);for(const i of[8,W_-18]){R('#3a1c14',x+i,Y-22,9,8);R(S.q==4||dark>.3?'#ffd56a':'#9cc4c4',x+i+1,Y-21,7,6)}}
+const rnd=(x,y)=>((x*73^y*151)*2654435761>>>0)%97;
+function world(){
+ const x0=Math.floor(cam/T),x1=Math.min(W-1,x0+21);g.save();g.translate(-Math.round(cam),0);
+ for(let y=0;y<H;y++)for(let x=x0;x<=x1;x++){const X=x*T,Y=y*T,n=rnd(x,y),city=x>46;let c=city?'#d8b888':x>21?'#c9a35c':'#b9ad5a';
+  if(y==5||y==6)c=city?'#e6cfa2':'#e2bd7c';R(c,X,Y,16,16);
+  if(y==5||y==6){if(n%4==0)R('#c99f5e',X+n%11,Y+n%13,3,1)}else if(city){R('#c4a272',X,Y+15,16,1);R('#c4a272',X+(y%2?8:0),Y,1,16)}else if(n%3==0){R('#8d8f42',X+n%12,Y+n%10+3,1,3);R('#8d8f42',X+n%12+2,Y+n%10+4,1,2)}else if(n%17==1)R('#e8785a',X+7,Y+8,2,2);
+  if(x>1&&x<9&&y>8&&y<12){R('#a5763a',X,Y,16,16);for(let i=2;i<16;i+=5){const s=calm?0:Math.round(Math.sin(t*.03+x+i));R('#e9c04a',X+i+s,Y+2,2,5);R('#c99a34',X+i,Y+6,1,7)}}
+  if(lake(x,y)){R('#3f8fa0',X,Y,16,16);const s=calm?0:Math.round(Math.sin(t*.04+n)*2);R('#8fd0cf',X+3+s,Y+n%12,7,1);if(!lake(x,y-1))R('#7a5a34',X,Y,16,2)}}
+ for(let i=0;i<5;i++)R(i%2?'#8a5a34':'#a3703f',33*T+4,8*T+14+i*4,8,4);
+ for(let y=0;y<H;y++)if(y!=5&&y!=6){const X=46*T,Y=y*T;R('#c08a56',X,Y,16,16);R('#e0b27a',X,Y,16,3);R('#9a6a3e',X+(y%2?4:11),Y+3,1,13)}R('#8a4a2b',46*T-2,4*T+9,20,7);R('#8a4a2b',46*T-2,7*T,20,5);
+ const L=[];HOUSES.forEach(h=>L.push([(h[1]+h[2+1])*T-1,()=>house(h)]));TREES.forEach(([x,y])=>L.push([y*T+15,()=>tree(x*T,y*T)]));
+ L.push([10*T-1,()=>{const x=11*T,y=9*T;R('#0002',x-3,y+13,24,4);R('#9a8a78',x-3,y+2,22,13);R('#c9bba6',x-3,y+1,22,4);R('#1f4b58',x+1,y+2,14,3);R('#6a4128',x-2,y-13,2,15);R('#6a4128',x+16,y-13,2,15);R('#8f4a2b',x-5,y-17,26,5)}]);
+ L.push([10*T-1,()=>{const x=55*T,y=9*T;R('#b7a68c',x-8,y+3,32,12);R('#4aa3b0',x-5,y+5,26,6);R('#b7a68c',x+5,y-6,6,14);const s=calm?0:t>>3&1;R('#bfe8ea',x+3-s,y-9,10+s*2,3);R('#bfe8ea',x+1,y-6+s,2,9);R('#bfe8ea',x+13,y-6+s,2,9)}]);
+ for(const[x,y,a,b]of[[3,8,'#e9c04a','#8f4a2b'],[57,8,'#2f8a7a','#a33a1e']])L.push([y*T+15,()=>{const X=x*T+4,Y=y*T;R('#6a4128',X,Y-6,2,20);R('#6a4128',X+22,Y-6,2,20);R('#9a6a3e',X-1,Y+4,26,8);for(let i=0;i<4;i++){R(i%2?'#fbe9c6':b,X-2+i*7,Y-11,7,8);R(a,X+2+i*6,Y+1,4,4)}}]);
+ if(S.shop)L.push([4*T,()=>{R('#f0b83c',61*T,4*T-34,34,9);g.fillStyle='#33120c';g.font='bold 8px Georgia';g.fillText('ELIAS',61*T+4,4*T-27)}]);
+ for(const n of NPC)if(here(n))L.push([n.y,()=>{man(n.n,n.x,n.y);if(mark(n.n)){const b=calm?0:Math.round(Math.sin(t*.1)*2);R('#33120c',n.x-3,n.y-36+b,6,11);R('#f0b83c',n.x-2,n.y-35+b,4,6);R('#f0b83c',n.x-2,n.y-28+b,4,2)}}]);
+ if(scene!='night')L.push([S.y,()=>man(S.shop?'Rich':'Elias',S.x,S.y,{d:dir,w:walk})]);
+ L.sort((a,b)=>a[0]-b[0]).forEach(l=>l[1]());g.restore();
+ if(dark){g.fillStyle=`rgba(22,14,48,${dark})`;g.fillRect(0,0,320,192)}}
+const mark=n=>n=='Dinah'&&(S.q==0||S.q==2)||n=='Reuel'&&(S.q==5||S.q==6&&S.co>=250||S.q==7&&S.co>=600)||n=='Kedar'&&!S.kedar||n=='Lydia'&&S.q==9;
+/* rescue scene */
+function night(){for(let i=0;i<12;i++)R(['#120d2c','#1a1238','#251844','#33204e','#472a56'][Math.min(4,i>>1)],0,i*10,320,10);for(let i=0;i<50;i++)if((i+(t>>5))%9)R('#fff2cf',(i*83)%320,(i*37)%95,1,1);
+ R('#2a1a2c',0,80,320,112);R('#4a3038',0,96,320,34);for(let i=0;i<9;i++)tree(i*41-12,66-(i%3)*5);g.fillStyle='#120d2c88';g.fillRect(0,50,320,34);
+ const a=scene=='light'?1:0;if(a){for(let i=6;i>0;i--){g.fillStyle=`rgba(255,226,150,${.05+(6-i)*.022})`;const r=i*21+(calm?0:Math.sin(t*.04)*3);g.beginPath();g.ellipse(196,84,r,r*.92,0,0,7);g.fill()}man('Jesus',190,116,{s:3,d:'l'})}
+ g.save();g.translate(150,117);g.rotate(-1.5);man('Elias',0,0,{s:2,flat:1});g.restore()}
+/* battle view */
+function arena(){const f=fight;for(let i=0;i<8;i++)R(['#e98a4c','#ee9c58','#f2ae66','#f5bf78','#f8d08c','#fbdc9f','#fbe3b0','#fbe9c6'][i],0,i*11,320,11);R('#a86a3c',0,72,320,16);for(let i=0;i<11;i++)R('#8f5530',i*32-6,64+(i%3)*5,34,24);R('#d6a866',0,86,320,106);for(let i=0;i<26;i++)R('#bf8f50',(i*67)%320,92+(i*29)%70,9,1);
+ const s=f.hit>0?(f.hit%4<2?4:-4):0;man(S.shop?'Rich':'Elias',84+(f.go>0?10:0)-(f.hurt>0?6:0),140,{s:3,d:'r'});if(f.wis>0){g.strokeStyle='#fff6d8';g.lineWidth=3;for(let i=0;i<3;i++){g.beginPath();g.arc(108,100,14+i*16+(24-f.wis)*2,-.6,.6);g.stroke()}}if(f.guard){g.strokeStyle='#fff2b8';g.lineWidth=3;g.beginPath();g.arc(84,112,34,0,7);g.stroke()}
+ man(f.n=='Kedar'?'Kedar':'Robber',236+s,140,{s:3,d:'l'});if(!f.calm)R('#6a4128',212+s,88,5,38);
+ R('#33120c',176,20,124,20);R('#7b2f1e',179,31,118,6);R('#f0b83c',179,31,Math.max(0,118*f.r/f.mr)|0,6);g.fillStyle='#fbe9c6';g.font='bold 9px Georgia';g.fillText(f.n+"'s anger",181,28);for(const k of['hit','go','hurt','wis'])if(f[k]>0)f[k]--}
+function draw(){t++;if(scene)night();else if(fight)arena();else world()}
+/* dialogue */
+let press=null;const btns=(o,cb)=>{$('opts').innerHTML='';o.forEach((x,i)=>{const b=document.createElement('button');b.textContent=x;b.onclick=()=>cb(i);$('opts').append(b)});$('opts').firstChild.focus({preventScroll:true})};
+function ask(who,text,opts){busy=true;K={};return new Promise(r=>{$('box').hidden=false;$('who').textContent=who;$('txt').textContent=text;$('box').scrollTop=0;const at=performance.now();btns(opts,i=>{if(performance.now()-at<130&&!window.elias.fast)return;$('box').hidden=true;press=null;r(i)});press=()=>opts.length==1&&$('opts').firstChild.click()})}
+const say=async(who,...l)=>{for(const x of l)await ask(who,x,['Next'])};
+const run=async f=>{if(busy)return;busy=true;try{await f()}finally{busy=false;$('box').hidden=true;hud();save()}};
+const wait=ms=>new Promise(r=>setTimeout(r,window.elias.fast?0:ms));
+const fade=async v=>{const a=dark;for(let i=1;i<=12;i++){dark=a+(v-a)*i/12;await wait(40)}};
+const load=()=>S.bag.wheat+S.bag.fish+S.bag.cloth;
+const GOALS=['Talk to Dinah, your neighbour.','Fill Dinah’s jar at the well.','Take the water back to Dinah.','Walk the road east to find work in the city.','','Go through the city gate and find Reuel the merchant.','Trade honestly until you have 250 coins, then see Reuel.','Grow your business to 600 coins, then see Reuel.','Someone is waiting outside the city gate.','Visit Lydia at the inn on the road.','Your story is complete. You can keep exploring.'];
+function hud(){$('s-hp').textContent=S.hp+'/'+S.mhp;$('s-fa').textContent=S.fa+'/'+S.mfa;$('s-lv').textContent=S.lv;$('s-co').textContent=S.co;$('s-bag').innerHTML=S.q>5?`Bag <b>${load()}/${S.cap}</b>`:'';$('goal').textContent=GOALS[S.q]}
+function save(){try{localStorage.setItem('elias-1',JSON.stringify(S))}catch{}}
+/* trade */
+async function trade(n){for(;;){const buy=Object.keys(PRICE).filter(k=>({wheat:'Amos',fish:'Tobias',cloth:'Naomi'})[k]==n),sell=Object.keys(PRICE).filter(k=>PRICE[k][n]&&!buy.includes(k)),o=[],a=[];
+ for(const k of sell)if(S.bag[k]){o.push(`Sell ${S.bag[k]} ${k} for ${S.bag[k]*PRICE[k][n]}`);a.push(()=>{S.co+=S.bag[k]*PRICE[k][n];S.bag[k]=0})}
+ for(const k of buy){const p=PRICE[k][n],m=Math.min(S.cap-load(),Math.floor(S.co/p));if(m>0){o.push(`Buy ${m} ${k} for ${m*p}`);a.push(()=>{S.co-=m*p;S.bag[k]+=m})}}
+ o.push('Leave');const tip={Amos:'I sell wheat at 4 and buy cloth at 18.',Tobias:'Fresh fish, 6 coins each. The city pays 14.',Naomi:'I buy wheat at 10 and fish at 14. My cloth is 9.'}[n];
+ const i=await ask(n,`${tip}\nYou have ${S.co} coins and room for ${S.cap-load()} more.`,o);if(i>=a.length)return;a[i]();hud()}}
+/* encounters: robbers are calmed, never killed */
+async function battle(n,r,atk,fixed){fight={n,r,mr:r,hit:0,go:0,hurt:0,wis:0};let turn=0;const say_=async x=>{await ask('On the road',x,['Next'])};
+ for(;;){turn++;const o=S.gifts?['Stand firm','Speak wisdom (3 faith)','Pray','Shield of faith (2 faith)']:['Hold on','Plead'];
+  const i=await ask(n,turn==1?(fixed?'Hand over everything you have!':'Your coins, traveller. Now.'):`${n} glares at you. What do you do?`,o);fight.guard=false;let m;
+  if(!S.gifts)m=i?'“Please, I have a neighbour to feed.” They only laugh.':'You hold on to your five coins.';
+  else if(i==1&&S.fa<3||i==3&&S.fa<2){m='You need more faith for that. Pray to restore it.';await say_(m);turn=Math.max(turn-1,1);continue}
+  else if(i==0){const d=3+S.lv+(Math.random()*3|0);fight.r-=d;fight.go=fight.hit=16;m=`You stand your ground without striking back. His anger falls by ${d}.`}
+  else if(i==1){S.fa-=3;const d=7+S.lv*2+(Math.random()*4|0);fight.r-=d;fight.wis=24;fight.hit=16;m=`“You were made for better than this.” His anger falls by ${d}.`}
+  else if(i==2){const h=5+S.lv*2;S.hp=Math.min(S.mhp,S.hp+h);S.fa=Math.min(S.mfa,S.fa+5);fight.wis=0;fight.guard=true;m=`You pray quietly. Health +${h}, faith +5.`}
+  else{S.fa-=2;fight.guard=true;S.block=true;m='You trust God to protect you. The next blow will barely touch you.'}
+  hud();await say_(m);
+  if(fight.r<=0){fight.calm=true;await say_(`${n} lowers his club. The anger has gone out of him.`);fight=null;S.block=false;return true}
+  let d=fixed?5:Math.max(1,atk+(Math.random()*3|0)-(S.lv>>1));if(S.block){d=1;S.block=false}S.hp-=d;fight.hurt=14;fight.guard=false;if(fixed)S.hp=Math.max(1,S.hp);hud();await say_(`${n} strikes. You lose ${d} health.`);
+  if(fixed&&turn>=2){fight=null;return false}if(S.hp<=0){fight=null;return false}}}
+async function xp(n){S.xp+=n;if(S.xp>=S.lv*20){S.xp-=S.lv*20;S.lv++;S.mhp+=6;S.mfa+=3;S.hp=S.mhp;S.fa=S.mfa;hud();await say('Level up',`You are now level ${S.lv}. Your health and faith have grown.`)}}
+async function road(){const win=await battle(['Robber','Hungry thief','Bandit'][Math.random()*3|0],15+S.lv*5,3+S.lv);
+ if(win){const c=8+S.lv*4;const i=await ask('The man','“I have not eaten in two days,” he says. What will you do?',S.co>=5?['Give him 5 coins','Let him go in peace']:['Let him go in peace']);
+  if(i==0&&S.co>=5){S.co-=5;S.kind++;await say('The man',`“No one has ever done that for me.” He gives you back ${c} coins he had stolen from this road.`);S.co+=c}else await say('Elias','“Go in peace, and do not do this again.”');await xp(12)}
+ else{await fade(.95);S.hp=S.mhp;S.fa=S.mfa;const l=Math.floor(S.co*.1);S.co-=l;S.x=40*T;S.y=5*T+14;await fade(0);await say('Lydia',`You were found on the road and carried here. Rest now.${l?` The robbers took ${l} coins.`:''}`)}}
+/* story */
+async function robbed(){await say('Elias','The sun is going down. Someone is behind me...');await battle('Robber',99,5,true);S.co=0;S.hp=1;hud();await fade(1);S.q=4;scene='night';dark=0;
+ await say('','They beat Elias, took his five coins and left him by the side of the road.','A traveller saw him and hurried past. Then another. The night grew cold.');
+ await say('Elias','“Lord God... I have nothing left. Please help me.”');scene='light';
+ await say('','A warm light fell across the road. Someone knelt beside him, cleaned his wounds and lifted his head.');
+ await say('Jesus','“Come to me, all you who labor and are heavily burdened, and I will give you rest.”\nMatthew 11:28');
+ await say('Elias','“Lord Jesus... why would you stop for a man like me?”');
+ await say('','He answered with kindness, and Elias knew that he was loved. His pain faded. Courage filled his heart, and his mind became clear.');
+ S.gifts=true;S.mhp=24;S.hp=24;S.mfa=12;S.fa=12;S.lv=2;S.xp=0;hud();
+ await say('Gifts received','Strength: your health is now 24.\nCourage: you can Stand firm.\nWisdom: you can Speak wisdom.\nPrayer: you can heal and restore your faith.');
+ await say('','“But if any of you lacks wisdom, let him ask of God, who gives to all liberally and without reproach, and it will be given to him.”\nJames 1:5');
+ scene=null;dark=1;S.q=5;S.x=40*T;S.y=5*T+14;S.co=20;await fade(0);
+ await say('Lydia','Good morning! You were at my door at dawn, wrapped in a clean cloak, without one bruise. Your room was already paid for.','These 20 coins were left for you too. Go on to the city. Reuel the merchant needs an honest man.')}
+async function talk(n){
+ if(n=='Dinah'){if(S.q==0){await say('Dinah','Elias, you look thin. Have you eaten today?');await say('Elias','I am all right. How can I help you?');await say('Dinah','My back is bad again. Would you fill my jar at the well, just south of here?');S.q=1}
+  else if(S.q==1)await say('Dinah','The well is just south of the road.');
+  else if(S.q==2){await say('Dinah','Bless you. You have nothing, and you still help others. Take these five coins. They are all I have.','There is work in the city, at the end of the east road. Be careful after dark.');S.co=5;S.q=3}
+  else if(S.co>=40&&S.kind<20&&await ask('Dinah','Elias! You are alive, thank God. The roof leaks, but I manage.',['Give 30 coins for the roof','Wish her well'])==0){S.co-=30;S.kind+=5;await say('Dinah','You never forgot us. God bless you, my son.')}else await say('Dinah','I pray for you every morning.')}
+ else if(n=='Amos'){if(S.q<6)await say('Amos','A good harvest this year. If only I had someone to carry my wheat to the city.');else await trade(n)}
+ else if(n=='Tobias'){if(S.q<6)await say('Tobias','The fish are biting. The city pays well for them.');else await trade(n)}
+ else if(n=='Joel')await say('Joel',S.q<5?'When I grow up, I will have a donkey!':S.shop?'Is it true you own a shop now? You used to sit here with me!':'My mother says you were dead and now you are alive!');
+ else if(n=='Guard')await say('Guard',S.q<5?'State your business.':'The road is safer when honest people walk it. Robbers ask for mercy more often than you would think.');
+ else if(n=='Lydia'){if(S.q==9)return finale();S.hp=S.mhp;S.fa=S.mfa;hud();await say('Lydia','Sit and rest. There is always bread here for you. Your health and faith are full again.')}
+ else if(n=='Reuel'){if(S.q==5){await say('Reuel','You want work? Everyone wants work. Tell me, what would you do with a coin you found on my floor?');const i=await ask('Reuel','Well?',['Give it back to you','Ask who lost it','Keep it']);await say('Reuel',i==2?'At least you are honest about it! I can teach a man like that.':'Ha! That is the first good answer I have heard this year.','Buy where things are plenty, and sell where they are needed. Wheat is 4 in the village and 10 here. Fish from the lake sells even better. Carry my cloth back to Amos.','Come to me when you have 250 coins.');S.q=6}
+  else if(S.q==6&&S.co>=250){await say('Reuel','250 coins, and not one complaint about you in the market. I am old, Elias. I want you to have my workshop.');if(await ask('Reuel','The price is 200 coins. It will earn you 60 coins each time you come back from the village.',['Buy the workshop','Not yet'])==0){S.co-=200;S.shop=true;S.q=7;S.cap=Math.max(S.cap,20);await say('Reuel','It is yours! Here is a better coat, and a bigger bag that holds at least 20.','Return when you have 600 coins. Then the whole city will call you a rich man.')}}
+  else if(S.q==7&&S.co>=600){await say('Reuel','600 coins! Do you remember the day you came here with 20? You are a rich man now, Elias.','There is a sick man outside the gate asking for you. The guard says his name is Kedar. He led the robbers on that road.');S.q=8}
+  else if(S.q>5&&S.cap<30&&S.co>=60&&await ask('Reuel','You could carry more with a donkey. Mine costs 60 coins and lets you carry 30.',['Buy the donkey','Maybe later'])==0){S.co-=60;S.cap=30;await say('Reuel','Her name is Patience. You will need some.')}
+  else await say('Reuel',S.q<5?'I have no time for beggars.':'Honest scales, honest words. That is the whole secret of business.')}
+ else if(n=='Naomi'){if(S.q<6)await say('Naomi','Cloth! Fine cloth! Speak to Reuel if you want to trade here.');else await trade(n)}
+ else if(n=='Kedar'){if(S.kedar)return say('Kedar','I work honestly now. Every morning I thank God, and then I thank you.');
+  await say('Kedar','You... I know your face. We left you to die. Have you come to finish me?');
+  if(await battle('Kedar',46,6)){await say('Kedar','Why do you not strike me? I would have struck you.');const i=await ask('Elias','What will you say to him?',['“I forgive you. Come and work with me.”','“I forgive you. The judge must decide.”']);
+   S.kedar=i?'judge':'free';S.kind+=10;await say('Kedar',i?'“I will tell him the truth about everything.” The guard leads him gently inside.':'He weeps. “I do not deserve this.” You answer, “Neither did I.”');await xp(30);S.q=9;await say('','Elias thinks of the night he lay on that road, and of the one who stopped for him. Lydia at the inn may know how to help others like him.')}
+  else{S.hp=S.mhp;S.fa=S.mfa;await say('Guard','I pulled you away in time. Rest a moment, then try again.')}}}
+async function finale(){await say('Lydia','Every week someone is carried in from that road, and I have only two beds.');
+ const i=await ask('Lydia','What will you do with what you have been given?',S.co>=300?['Build a house of mercy (300 coins)','Give 100 coins','Come back later']:['Give 100 coins','Come back later']);
+ const v=S.co>=300?i:i+1;if(v==2)return;if(v==1&&S.co<100)return say('Lydia','Come back when you can. There is no hurry.');S.co-=v?100:300;S.kind+=v?10:25;S.q=10;hud();await fade(.6);
+ await say('',v?'Lydia bought four new beds. No traveller was turned away that winter.':'By spring, a house stood beside the road with twenty beds, a warm kitchen and a lamp that was never put out.','“To whomever much is given, of him will much be required.”\nLuke 12:48',`Elias became one of the richest men in the city, with ${S.co} coins in his chest. But people remembered him for his kindness: ${S.kind} acts of mercy.`,'When they asked how a poor man became so rich, he always told them the same thing: “One night I had nothing, and the Lord stopped for me.”');
+ await fade(0);await say('The end','Thank you for playing. You can keep exploring, trading and helping people.')}
+/* movement */
+const free=(x,y)=>{for(const[a,b]of[[-5,-5],[5,-5],[-5,0],[5,0]]){const X=Math.floor((x+a)/T),Y=Math.floor((y+b)/T);if(X<0||Y<0||X>=W||Y>=H||solid.has(key(X,Y)))return false}return!NPC.some(n=>here(n)&&Math.abs(n.x-x)<10&&Math.abs(n.y-y)<7)};
+function step(){if(busy||mode!='play')return;const dx=(K.r?1:0)-(K.l?1:0),dy=(K.d?1:0)-(K.u?1:0);if(!dx&&!dy){walk=0;return}
+ dir=dx<0?'l':dx>0?'r':dy<0?'u':'d';walk++;const v=dx&&dy?1.05:1.5,ox=S.x;if(free(S.x+dx*v,S.y))S.x+=dx*v;if(free(S.x,S.y+dy*v))S.y+=dy*v;const X=S.x/T;
+ if(X<20)S.left=true;if(S.q<3&&X>22){S.x=22*T-1;run(()=>say('Elias','I should help Dinah before I leave the village.'))}
+ if(S.q==3&&X>29)run(robbed);
+ if(X>47&&S.left&&S.q>4){S.left=false;S.day++;if(S.shop){S.co+=60;run(()=>say('Your workshop','While you were away, the workshop earned 60 coins.'))}}
+ if(S.q>5&&X>23&&X<45){steps+=Math.abs(S.x-ox);if(steps>nextE){steps=0;nextE=(24+Math.random()*26)*T;run(road)}}}
+function interact(){if(mode!='play')return;if(busy){press&&press();return}
+ const n=NPC.filter(here).map(n=>[Math.hypot(n.x-S.x,n.y-S.y),n]).sort((a,b)=>a[0]-b[0])[0];if(n[0]<27)return run(()=>talk(n[1].n));
+ if(Math.hypot(11*T+8-S.x,9*T+10-S.y)<30)return run(async()=>{if(S.q==1){S.q=2;await say('The well','You fill the jar. It is heavy, but you have carried heavier things.')}else await say('The well','Cool, clear water.')})}
+const M={ArrowLeft:'l',ArrowRight:'r',ArrowUp:'u',ArrowDown:'d',KeyA:'l',KeyD:'r',KeyW:'u',KeyS:'d'};
+addEventListener('keydown',e=>{if(mode!='play')return;if(M[e.code]){if(busy){const b=[...$('opts').children],i=b.indexOf(document.activeElement),d='ru'.includes(M[e.code])&&M[e.code]=='r'||M[e.code]=='d'?1:-1;if(b.length>1){e.preventDefault();b[(i+d+b.length)%b.length].focus()}return}K[M[e.code]]=1;e.preventDefault()}else if((e.code=='KeyE'||e.code=='Space'||e.code=='Enter')&&!e.repeat){if(e.target.tagName=='BUTTON'&&busy){if(e.code=='KeyE')e.target.click();return}e.preventDefault();interact()}});
+addEventListener('keyup',e=>{if(M[e.code])K[M[e.code]]=0});addEventListener('blur',()=>K={});
+for(const b of document.querySelectorAll('#pad [data-k]')){const k=b.dataset.k;b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);K[k]=1};b.onpointerup=b.onpointercancel=()=>K[k]=0;b.oncontextmenu=e=>e.preventDefault()}
+$('act').onclick=interact;
+function play(s){S=Object.assign(fresh(),s);if(S.q==4)S.q=3,S.x=24*T;mode='play';busy=false;dark=0;$('title').hidden=true;hud();document.activeElement?.blur()}
+$('new').onclick=()=>{play({});run(()=>say('','Elias lived in a small village. He owned one coat and one cup. Most days he went to sleep hungry, but he always had time for his neighbours.'))};
+let old=null;try{old=JSON.parse(localStorage.getItem('elias-1'))}catch{}if(old?.q){$('cont').hidden=false;$('cont').onclick=()=>play(old)}
+let last=0,acc=0;function loop(n){acc+=Math.min(.1,(n-last)/1000||0);last=n;while(acc>=1/60){step();acc-=1/60}const c=mode=='title'?Math.min(300,t*.25)%600:S.x-160;cam=Math.max(0,Math.min(W*T-320,cam+(Math.max(0,Math.min(W*T-320,c))-cam)*(mode=='title'?.05:.2)));draw();requestAnimationFrame(loop)}
+function boot(s){hud();if(s?.q!==undefined&&s.on)play(s.S);requestAnimationFrame(loop)}
+window.elias={get S(){return S},get busy(){return busy},interact,NPC,K,step,free,fast:false,get fight(){return fight}};
+window.claude?.hot?.snapshot?.(()=>({on:mode=='play',q:S.q,S}));
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data);
+}
+</script></body></html>

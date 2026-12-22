@@ -32,3 +32,4 @@ Duck and kick together to sweep. Specials need at least half a meter. Esc return
 ## Also in this repository
 
 - [Elias and the long road](elias/), a story RPG: https://crushburn090580-sys.github.io/Harbour-brawlers/elias/
+- [Zuri's dune dash](zuri/), a platform game: https://crushburn090580-sys.github.io/Harbour-brawlers/zuri/
